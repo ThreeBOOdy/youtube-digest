@@ -1,6 +1,6 @@
 # Privacy
 
-Effective: July 28, 2026
+Local Modelflare edition based on v1.2.0
 
 YouTube Digest is a GitHub-only, bring-your-own-key Chrome extension. It has no YouTube Digest account, developer-operated backend, analytics, advertising, or telemetry.
 
@@ -15,7 +15,7 @@ Depending on the feature you use, YouTube Digest handles:
 - transcript context around a timestamped note;
 - content you ask to translate;
 - notes you save;
-- Supadata and DeepSeek configuration, including API keys; and
+- Supadata and Modelflare configuration, including API keys; and
 - cached transcript, digest, and translation results.
 
 ## Where data goes
@@ -24,9 +24,9 @@ Depending on the feature you use, YouTube Digest handles:
 
 YouTube Digest sends the canonical YouTube video URL to `https://api.supadata.ai` with your Supadata API key. Supadata returns the transcript and timestamps. A Supadata key is required for transcript retrieval.
 
-### DeepSeek
+### Modelflare
 
-The published version sends AI feature content to DeepSeek V4 Flash at `https://api.deepseek.com`:
+This version sends AI requests directly to `https://modelflare.dev/v1/chat/completions` using your Modelflare key. Requests may include
 
 - transcript plus relevant title, channel, description, or duration for an overview;
 - selected text plus nearby transcript context for an explanation;
@@ -34,9 +34,9 @@ The published version sends AI feature content to DeepSeek V4 Flash at `https://
   translation, or requested overview or explanation content;
 - nearby transcript context and video metadata when polishing a saved note.
 
-The endpoint and `deepseek-v4-flash` model are fixed in the published Settings page. You provide one DeepSeek API key. To use another provider or model, you must adapt your own local source copy and its permissions. The Settings page provides a coding-agent prompt for that purpose and warns you never to include an API key in the prompt or chat.
+The endpoint and `gpt-6.3-astra` model are fixed. Modelflare is an API gateway and may route these requests to upstream providers. Check its current terms and retention settings. The extension ignores AI keys from previous providers or profiles without a provider label. Saving new settings replaces the previous AI credential locally. Existing notes, cached results and Supadata settings are retained.
 
-Requests go directly from the extension to Supadata or DeepSeek. They are authenticated with the keys you supply. YouTube Digest's developer does not proxy or receive these requests.
+Requests go directly from the extension to Supadata or Modelflare. They are authenticated with the keys you supply. YouTube Digest's developer does not proxy or receive these requests.
 
 Those services process data under their own terms, privacy policies, retention practices, and account settings. Do not send confidential, personal, or regulated content unless their terms and your obligations permit it.
 
@@ -44,7 +44,7 @@ Those services process data under their own terms, privacy policies, retention p
 
 YouTube Digest uses Chrome's local extension storage, not a YouTube Digest cloud service.
 
-- Supadata and DeepSeek settings and API keys remain on the device in Chrome's extension storage.
+- Supadata and Modelflare settings and API keys remain on the device in Chrome's extension storage.
 - Saved notes remain until you delete them or remove/clear the extension's data. The extension keeps up to 100 notes.
 - Recent transcript, digest, and per-segment translation cache entries are stored
   locally. The cache is limited to 20 videos, and entries older than 30 days are
@@ -57,9 +57,9 @@ To remove data:
 - delete individual saved notes in YouTube Digest;
 - use the Options page to clear cached digests, delete all notes, or reset all extension data;
 - remove the extension or clear its stored data from Chrome to delete all local settings, keys, notes, and cache entries; and
-- revoke keys in the Supadata or DeepSeek dashboard to stop their future use.
+- revoke keys in the Supadata or Modelflare dashboard to stop their future use.
 
-Clearing local data does not delete information already processed or retained by Supadata or DeepSeek. Use each service's controls for service-side requests.
+Clearing local data does not delete information already processed or retained by Supadata or Modelflare. Use each service's controls for service-side requests.
 
 ## Permissions
 
@@ -71,7 +71,7 @@ YouTube Digest uses Chrome permissions for these purposes:
 - `scripting`: coordinate the extension's YouTube page controls.
 - YouTube host access: read the active video's URL and metadata and provide timestamp controls.
 - Supadata host access: retrieve transcripts.
-- DeepSeek host access: provide AI overviews, explanations, translation, and note polishing through DeepSeek V4 Flash.
+- Modelflare host access: provide AI overviews, explanations, translation, and note polishing through `gpt-6.3-astra`.
 
 YouTube Digest does not use these permissions to monitor general browsing activity.
 

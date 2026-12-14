@@ -4,7 +4,7 @@
  * This is the "brain" of the extension. It runs in the background and handles:
  * 1. Opening the side panel when the user clicks the extension icon
  * 2. Fetching YouTube transcripts via Supadata API
- * 3. Calling DeepSeek to analyze the transcript
+ * 3. Calling Modelflare to analyze the transcript
  * 4. Sending results back to the side panel
  *
  * Think of it like a backend server — it does the heavy lifting
@@ -79,24 +79,30 @@ async function requestAiCompletion({
   responseFormat,
 }) {
   const settings = await getSettings();
+  const provider = settings.provider;
   if (!settings.aiApiKey) {
     const error = new Error(
-      "DeepSeek API key not configured. Open YouTube Digest Settings.",
+      "Modelflare API key not configured. Open YouTube Digest Settings.",
     );
     error.code = "NO_AI_KEY";
     throw error;
   }
   const body = {
     model: settings.aiModel,
-    max_tokens: maxTokens,
     messages,
   };
-  if (typeof temperature === "number") body.temperature = temperature;
-  if (responseFormat) {
-    body.response_format = responseFormat;
+  if (provider === "deepseek") {
+    body.max_tokens = maxTokens;
+    if (typeof temperature === "number") body.temperature = temperature;
+    if (responseFormat) body.response_format = responseFormat;
+    body.thinking = { type: "disabled" };
+  } else if (provider === "modelflare") {
+    // GPT 的额度包含推理 token，不传可能被推理模型拒绝的 temperature。
+    body.max_completion_tokens = maxTokens;
+    if (responseFormat) body.response_format = responseFormat;
+  } else {
+    throw new Error("Unsupported AI provider");
   }
-  // Product features need bounded, predictable latency rather than reasoning traces.
-  body.thinking = { type: "disabled" };
 
   const controller = new AbortController();
   let timeoutKind = "";
@@ -122,9 +128,11 @@ async function requestAiCompletion({
   resetIdleTimeout();
   try {
     const response = await fetch(
-      YTD_SETTINGS.chatCompletionsUrl(),
+      YTD_SETTINGS.chatCompletionsUrl(provider),
       {
         method: "POST",
+        redirect: "error",
+        credentials: "omit",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${settings.aiApiKey}`,
@@ -133,41 +141,38 @@ async function requestAiCompletion({
         signal: controller.signal,
       },
     );
-    // Receiving headers proves DeepSeek is still making progress. DeepSeek
-    // may then send blank-line body chunks while a non-streaming request queues.
     resetIdleTimeout();
-
-    const data = await readBoundedAiResponse(response, resetIdleTimeout);
     if (!response.ok) {
-      const errorData = data && typeof data === "object" ? data : {};
-      const error = new Error(
-        errorData.error?.message ||
-          errorData.message ||
-          `DeepSeek error: ${response.status}`,
-      );
+      // 服务端错误正文可能回显请求信息，只传递状态码。
+      await response.body?.cancel?.().catch(() => {});
+      const error = new Error(`AI service error (HTTP ${response.status})`);
       error.status = response.status;
       throw error;
     }
-
-    const text = data.choices?.[0]?.message?.content;
+    const data = await readBoundedAiResponse(response, resetIdleTimeout);
+    const choice = data?.choices?.[0];
+    if (provider === "modelflare" && choice?.finish_reason === "length") {
+      throw new Error("Modelflare reached the output token limit.");
+    }
+    const text = choice?.message?.content;
     if (typeof text !== "string" || !text.trim()) {
-      const error = new Error("DeepSeek returned an empty response.");
+      const error = new Error("AI service returned an empty response.");
       error.code = "EMPTY_AI_RESPONSE";
       throw error;
     }
 
-    return { text, settings };
+    return { text };
   } catch (error) {
     if (timeoutKind === "idle") {
       const timeoutError = new Error(
-        "DeepSeek request was inactive for 50 seconds. Please Retry.",
+        "Modelflare request was inactive for 50 seconds. Please Retry.",
       );
       timeoutError.code = "AI_IDLE_TIMEOUT";
       throw timeoutError;
     }
     if (timeoutKind === "hard") {
       const timeoutError = new Error(
-        "DeepSeek request exceeded the 120-second limit. Please Retry.",
+        "Modelflare request exceeded the 120-second limit. Please Retry.",
       );
       timeoutError.code = "AI_HARD_TIMEOUT";
       throw timeoutError;
@@ -188,13 +193,13 @@ async function readBoundedAiResponse(response, onActivity) {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      // Every received chunk is activity, including DeepSeek's blank lines.
+      // 收到任何数据块都重置空闲计时器。
       onActivity();
       const byteLength = value?.byteLength ?? 0;
       responseBytes += byteLength;
       if (responseBytes > AI_PROVIDER_MAX_RESPONSE_BYTES) {
         await reader.cancel?.().catch(() => {});
-        const error = new Error("DeepSeek response exceeded the 2 MiB limit.");
+        const error = new Error("Modelflare response exceeded the 2 MiB limit.");
         error.code = "AI_RESPONSE_TOO_LARGE";
         throw error;
       }
@@ -211,7 +216,7 @@ async function readBoundedAiResponse(response, onActivity) {
     onActivity();
     const byteLength = new TextEncoder().encode(responseText).byteLength;
     if (byteLength > AI_PROVIDER_MAX_RESPONSE_BYTES) {
-      const error = new Error("DeepSeek response exceeded the 2 MiB limit.");
+      const error = new Error("Modelflare response exceeded the 2 MiB limit.");
       error.code = "AI_RESPONSE_TOO_LARGE";
       throw error;
     }
@@ -371,7 +376,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === "explainSelection") {
-    // Explain selected text using DeepSeek.
+    // Explain selected text using Modelflare.
     handleExplainSelection(
       message.selectedText,
       message.transcriptContext,
@@ -420,7 +425,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  // Translation: send content to DeepSeek.
+  // Translation: send content to Modelflare.
   if (message.action === "translateContent") {
     handleTranslateContent(
       message.content,
@@ -664,6 +669,7 @@ async function handleFetchTranscript(videoId) {
     // Make the API request
     const response = await fetch(apiUrl.toString(), {
       method: "GET",
+      redirect: "error",
       headers: {
         "x-api-key": settings.supadataApiKey,
       },
@@ -685,7 +691,7 @@ async function handleFetchTranscript(videoId) {
     }
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
+      await response.body?.cancel?.().catch(() => {});
       if (response.status === 401) {
         return {
           success: false,
@@ -708,9 +714,7 @@ async function handleFetchTranscript(videoId) {
             "Supadata rate limit reached. Please wait a minute and try again.",
         };
       }
-      throw new Error(
-        errorData.message || `Supadata API error: ${response.status}`,
-      );
+      throw new Error(`Supadata API error: ${response.status}`);
     }
 
     const data = await response.json();
@@ -745,7 +749,7 @@ async function handleFetchTranscript(videoId) {
           // Plain text without timestamps (for display/export)
           transcriptTextPlain += cleanText + " ";
 
-          // Timestamped text for DeepSeek (format: [MM:SS] text)
+          // Timestamped text for Modelflare (format: [MM:SS] text)
           // This allows the model to reference actual transcript positions.
           transcriptTextTimestamped += `[${timestamp}] ${cleanText}\n`;
         }
@@ -794,6 +798,7 @@ async function pollTranscriptJob(jobId, supadataApiKey) {
     const response = await fetch(
       `https://api.supadata.ai/v1/transcript/${encodeURIComponent(jobId)}`,
       {
+        redirect: "error",
         headers: { "x-api-key": supadataApiKey },
       },
     );
@@ -894,11 +899,11 @@ function parseLooseJson(text) {
 }
 
 // ============================================================
-// DEEPSEEK ANALYSIS
+// 视频概览
 // ============================================================
 
 /**
- * Sends the transcript to DeepSeek for analysis.
+ * Sends the transcript to Modelflare for analysis.
  *
  * The prompt asks the model to produce chapters covering the whole video
  * and 3-5 key quotes with timestamps.
@@ -921,7 +926,7 @@ async function handleAnalyzeTranscript(
       return {
         success: false,
         error: "NO_AI_KEY",
-        message: "DeepSeek API key not configured. Open YouTube Digest Settings.",
+        message: "Modelflare API key not configured. Open YouTube Digest Settings.",
       };
     }
 
@@ -1002,14 +1007,14 @@ async function handleAnalyzeTranscript(
       return {
         success: false,
         error: "INVALID_AI_KEY",
-        message: "DeepSeek rejected the API key.",
+        message: "Modelflare rejected the API key.",
       };
     }
     if (error.status === 429) {
       return {
         success: false,
         error: "RATE_LIMITED",
-        message: "DeepSeek rate-limited this request. Try again shortly.",
+        message: "Modelflare rate-limited this request. Try again shortly.",
       };
     }
     return {
@@ -1023,7 +1028,7 @@ async function handleAnalyzeTranscript(
  * Validates all timestamps in the analysis and fixes any that exceed video duration.
  * This is a safety net to prevent hallucinated timestamps from reaching the UI.
  *
- * @param {Object} analysis - The parsed analysis from DeepSeek
+ * @param {Object} analysis - The parsed analysis from Modelflare
  * @param {number} maxSeconds - Maximum valid timestamp in seconds
  * @returns {Object} - Analysis with validated timestamps
  */
@@ -1117,7 +1122,7 @@ async function handleGetVideoInfo(tabId) {
 // ============================================================
 
 /**
- * Explains selected text using DeepSeek.
+ * Explains selected text using Modelflare.
  * Provides context, definitions, and clarification for complex terms.
  *
  * @param {string} selectedText - The text the user selected
@@ -1265,7 +1270,7 @@ async function handleSaveNote(
       }
     }
 
-    // Clean up the text with DeepSeek.
+    // Clean up the text with Modelflare.
     const cleanedText = await cleanupNoteText(
       matchedLine.text,
       beforeLine,
@@ -1314,7 +1319,7 @@ async function handleSaveNote(
 }
 
 /**
- * Cleans up transcript lines using DeepSeek.
+ * Cleans up transcript lines using Modelflare.
  * Takes the target line plus buffer sentences (1 before, 1 after).
  * Uses JSON output to prevent any preambles from appearing.
  */
@@ -1453,7 +1458,7 @@ async function handleExplainSelection(
       return {
         success: false,
         error: "NO_AI_KEY",
-        message: "DeepSeek API key not configured.",
+        message: "Modelflare API key not configured.",
       };
     }
 
@@ -1498,7 +1503,6 @@ async function handleExplainSelection(
 // ============================================================
 // TRANSLATION — Translate transcript batches into Simplified Chinese
 // ============================================================
-// Uses a low temperature for consistent, natural translations.
 
 /**
  * Shared base rules that every translation prompt includes.
@@ -1592,7 +1596,7 @@ function normalizeTranslatedSegmentBatch(parsed, sourceSegments) {
 }
 
 /**
- * Translates content using DeepSeek.
+ * Translates content using Modelflare.
  * @param {Object} content - JSON object containing semantic transcript segments
  * @param {string} contentType - 'transcriptBatch' or 'interfaceBatch'
  * @param {string} targetLanguage - 'zh' for Simplified Chinese
@@ -1621,7 +1625,7 @@ async function handleTranslateContent(
 
     const settings = await getSettings();
     if (!settings.aiApiKey) {
-      return { success: false, error: "DeepSeek API key not configured" };
+      return { success: false, error: "Modelflare API key not configured" };
     }
 
     const sourceSegments = validateTranscriptBatchRequest(content);
@@ -1652,9 +1656,12 @@ async function handleTranslateContent(
       translationOptions,
     );
 
-    // DeepSeek JSON mode can rarely return an empty content string. The prompt
-    // already requires JSON, so retry once without response_format.
-    if (!result.success && result.code === "EMPTY_AI_RESPONSE") {
+    // 仅 DeepSeek 在 JSON 模式返回空内容时去掉 response_format 再试一次。
+    if (
+      settings.provider === "deepseek" &&
+      !result.success &&
+      result.code === "EMPTY_AI_RESPONSE"
+    ) {
       result = await callAiTranslation(systemPrompt, userContent, {
         temperature: translationOptions.temperature,
         maxTokens: translationOptions.maxTokens,
@@ -1678,8 +1685,7 @@ async function handleTranslateContent(
 }
 
 /**
- * Makes a single DeepSeek call for translation.
- * Uses temperature 0.3 for consistent, predictable translations.
+ * 发起一次翻译请求，temperature 只在 DeepSeek 分支使用。
  *
  * @param {string} systemPrompt - The system-level instructions
  * @param {string} userContent - The user message (content to translate)

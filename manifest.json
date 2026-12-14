@@ -8,7 +8,7 @@
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://api.supadata.ai/*",
-    "https://api.deepseek.com/*"
+    "https://modelflare.dev/*"
   ],
   "action": {
     "default_title": "Open YouTube Digest",

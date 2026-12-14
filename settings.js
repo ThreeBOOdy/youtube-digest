@@ -7,42 +7,26 @@
 var YTD_SETTINGS = (() => {
   const STORAGE_KEY = "ytd_settings";
   const DEFAULTS = Object.freeze({
-    provider: "deepseek",
+    provider: "modelflare",
     aiApiKey: "",
-    aiBaseUrl: "https://api.deepseek.com",
-    aiModel: "deepseek-v4-flash",
+    aiBaseUrl: "https://modelflare.dev/v1",
+    aiModel: "gpt-6.3-astra",
     supadataApiKey: "",
   });
 
-  function isLegacyCustom(input) {
-    return !!input && input.provider === "custom";
-  }
-
-  function normalize(input = {}) {
+  function normalize(input) {
+    // 只有明确属于当前服务的密钥才可以复用，旧版未标注来源的密钥也要隔离。
+    const matches = input?.provider === DEFAULTS.provider &&
+      (input.aiBaseUrl === undefined || input.aiBaseUrl === DEFAULTS.aiBaseUrl);
     return {
-      provider: DEFAULTS.provider,
-      aiApiKey: isLegacyCustom(input)
-        ? ""
-        : typeof input.aiApiKey === "string"
-          ? input.aiApiKey.trim()
-          : "",
-      aiBaseUrl: DEFAULTS.aiBaseUrl,
-      aiModel: DEFAULTS.aiModel,
-      supadataApiKey:
-        typeof input.supadataApiKey === "string"
-          ? input.supadataApiKey.trim()
-          : "",
+      ...DEFAULTS,
+      aiApiKey: matches && typeof input.aiApiKey === "string" ? input.aiApiKey.trim() : "",
+      supadataApiKey: typeof input?.supadataApiKey === "string" ? input.supadataApiKey.trim() : "",
     };
   }
 
-  function migrateLegacyCustom(input = {}) {
-    return {
-      settings: normalize(input),
-      migrated: isLegacyCustom(input),
-    };
-  }
-
-  function chatCompletionsUrl() {
+  function chatCompletionsUrl(provider = DEFAULTS.provider) {
+    if (provider !== DEFAULTS.provider) throw new Error("Unsupported AI provider");
     return `${DEFAULTS.aiBaseUrl}/chat/completions`;
   }
 
@@ -57,9 +41,7 @@ var YTD_SETTINGS = (() => {
   return {
     STORAGE_KEY,
     DEFAULTS,
-    isLegacyCustom,
     normalize,
-    migrateLegacyCustom,
     chatCompletionsUrl,
     canonicalYouTubeUrl,
   };

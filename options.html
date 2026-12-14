@@ -38,7 +38,7 @@
         <h1 data-i18n="heading">Bring your own API keys</h1>
         <p class="lede" data-i18n="lede">
           Keys stay in this Chrome profile and are sent only to Supadata and
-          DeepSeek. This open-source extension has no developer server or
+          Modelflare respectively. This open-source extension has no developer server or
           analytics.
         </p>
       </header>
@@ -80,40 +80,29 @@
             aria-label="Supported AI provider"
             data-i18n-aria-label="providerSummaryLabel"
           >
-            <span class="provider-name">DeepSeek V4 Flash</span>
+            <span class="provider-name">Modelflare · gpt-6.3-astra</span>
             <span class="provider-badge" data-i18n="providerBadge"
               >Supported in this version</span
             >
           </div>
 
-          <label for="aiApiKey" data-i18n="deepseekApiKeyLabel"
-            >DeepSeek API key</label
-          >
+          <label for="aiApiKey" data-i18n="aiApiKeyLabel">Modelflare API key</label>
           <input
             id="aiApiKey"
             name="aiApiKey"
             type="password"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Paste your DeepSeek key"
+            placeholder="Modelflare API key"
           />
           <p class="help">
-            <span data-i18n="deepseekHelp"
-              >YouTube Digest uses DeepSeek V4 Flash for overviews,
-              explanations, translation, and note polishing.</span
-            >
-            <a
-              href="https://platform.deepseek.com/api_keys"
-              target="_blank"
-              rel="noreferrer"
-              data-i18n="deepseekLink"
-              >Create a DeepSeek API key</a
-            ><span data-i18n="deepseekHelpSuffix">.</span>
+            <span data-i18n="aiHelp">Choose a group that includes gpt-6.3-astra.</span>
+            <a href="https://modelflare.dev/keys" target="_blank" rel="noreferrer"
+              data-i18n="aiLink">Manage Modelflare API keys</a>
           </p>
           <div class="privacy-note" data-i18n="privacyNote">
-            When you use AI features, DeepSeek receives the video transcript
-            and relevant video context. Review DeepSeek's terms and pricing
-            before saving.
+            Modelflare receives transcripts and video context for AI features.
+            Review its terms and pricing before saving.
           </div>
         </section>
 
