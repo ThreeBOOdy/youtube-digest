@@ -1,0 +1,30 @@
+.study-links,.study .row,.study dialog .row {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.study-links {justify-content:space-between;margin:10px 0;font-size:13px}
+.study-links a,.study-links button {color:#96432f;font-weight:600;border:none;background:none;cursor:pointer;text-decoration:none}
+body.studying :is(#tabsNav,#contentArea,#followPlaybackBtn,#transcriptModeControl) {display:none!important}
+.workspace {height:auto;min-height:100%;background:#fbfaf7}
+.workspace .study {width:min(100%,820px);margin:28px auto;padding:20px clamp(16px,4%,48px)}
+.study {overflow:auto;overflow-wrap:anywhere;padding:16px 18px 44px;line-height:1.65;font-size:14px}
+.study :is(h1,h2,h3) {line-height:1.4;margin:8px 0;font-weight:650}
+.study h1 {font-size:21px}
+.study h2 {font-size:17px}
+.study h3 {font-size:15px}
+.study p,dialog p {margin:6px 0;white-space:pre-wrap}
+.study :is(section,details) {padding:12px 0;border-bottom:1px solid var(--border-heavy)}
+.study summary {font-weight:600;cursor:pointer;padding:3px 0}
+.study article {padding:12px;background:white;border:1px solid var(--border);border-radius:8px;margin:10px 0}
+.study .row {margin:8px 0}
+:is(.study,dialog) :is(button,input,textarea,select) {font:inherit;color:inherit;padding:7px 10px;border:1px solid var(--border-heavy);border-radius:7px;background:white;max-width:100%;min-width:0;margin:3px 3px 3px 0;box-sizing:border-box}
+:is(.study,dialog) textarea {display:block;width:100%;min-height:92px;resize:vertical}
+:is(.study,dialog) label {display:block;min-width:0;font-size:13px;margin:5px 0}
+.study input[type=number] {width:82px}
+:is(.study,dialog) button {cursor:pointer;font-weight:550;font-size:13px}
+:is(.study,dialog) button:hover {border-color:var(--accent)}
+:is(.study,dialog) button.primary {background:#a44934;color:white;border-color:#a44934}
+:is(.study,dialog) button:disabled {opacity:.55;cursor:default}
+.study small {display:block;color:#626057;font-size:12px}
+.study [role=status]:not(:empty) {position:sticky;top:0;z-index:2;background:#fff4db;padding:10px;border-inline-start:3px solid #ae5b43}
+.study .eyebrow {color:#44675d;font-weight:650;font-size:12px}
+dialog {margin:auto;max-width:min(92vw,520px);max-height:90vh;padding:18px;border:1px solid var(--border-heavy);border-radius:8px;overflow-wrap:anywhere;color:var(--text)}
+dialog::backdrop {background:#26282770}
+dialog pre,.study pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}

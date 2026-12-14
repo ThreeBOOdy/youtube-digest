@@ -35,6 +35,13 @@ public_allowlist=(
   "options.html"
   "options.css"
   "options.js"
+  "study/index.html"
+  "study/style.css"
+  "study/app.mjs"
+  "study/privacy.mjs"
+  "study/session.mjs"
+  "study/tutor.mjs"
+  "study/units.mjs"
   "icons/icon16.png"
   "icons/icon48.png"
   "icons/icon128.png"
@@ -75,7 +82,7 @@ release_files=()
 for file in "${public_allowlist[@]}"; do
   if [[ -e "$file" ]]; then
     [[ -f "$file" ]] || fail "allowlisted path is not a regular file: $file"
-    [[ ! -L "$file" ]] || fail "allowlisted path must not be a symbolic link: $file"
+    [[ ! -L "$file" && ! -L "$(dirname "$file")" ]] || fail "allowlisted path must not be a symbolic link: $file"
     release_files+=("$file")
   fi
 done
@@ -89,6 +96,7 @@ for forbidden in "config.js" ".DS_Store" ".git"; do
 done
 
 command -v node >/dev/null 2>&1 || fail "Node.js is required"
+python release.py check >&2
 
 credential_scan_files=("${release_files[@]}")
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -160,7 +168,7 @@ for (const item of manifest.web_accessible_resources || []) {
 // Manifest V3 does not list importScripts() dependencies or assets referenced
 // by extension HTML, so validate those local references too.
 for (const file of releaseFiles) {
-  if (file.endsWith(".js")) {
+  if (/\.m?js$/.test(file)) {
     const source = fs.readFileSync(file, "utf8");
     for (const match of source.matchAll(
       /\bimportScripts\s*\(\s*["']([^"']+)["']\s*\)/g,
@@ -217,7 +225,7 @@ NODE
 
 javascript_files=()
 for file in "${release_files[@]}"; do
-  if [[ "$file" == *.js ]]; then
+  if [[ "$file" == *.js || "$file" == *.mjs ]]; then
     javascript_files+=("$file")
   fi
 done
@@ -226,9 +234,10 @@ for file in "${javascript_files[@]}"; do
   node --check "$file"
 done
 
-if compgen -G "tests/*.test.js" >/dev/null; then
-  node --test tests/*.test.js
-fi
+shopt -s nullglob
+tests=(tests/*.test.js tests/*.test.mjs)
+((${#tests[@]} > 0)) || fail "missing extension tests"
+node --test provider.test.js "${tests[@]}" >&2
 
 if ((${#javascript_files[@]} > 0)); then
   if grep -En \
@@ -258,7 +267,7 @@ const patterns = [
 
 let found = false;
 for (const file of process.argv.slice(2)) {
-  if (!/\.(?:js|json|html|css|md|txt|yml|yaml|sh)$/i.test(file) && file !== "LICENSE") {
+  if (!/\.(?:m?js|json|html|css|md|txt|yml|yaml|sh|py)$/i.test(file) && file !== "LICENSE") {
     continue;
   }
   const text = fs.readFileSync(file, "utf8");

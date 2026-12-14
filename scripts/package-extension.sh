@@ -4,61 +4,45 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
-check_script="$script_dir/check-release.sh"
-dist_dir="$repo_root/dist"
+cd "$repo_root"
 
-command -v zip >/dev/null 2>&1 || {
-  printf 'Packaging failed: zip is required\n' >&2
+command -v python >/dev/null 2>&1 || {
+  printf 'Packaging failed: Python is required\n' >&2
   exit 1
 }
 
-release_files=()
+# Keep the shell preflight and fail before packaging if any check fails.
+checked_files="$(bash scripts/check-release.sh --print-files)"
+[[ -n "$checked_files" ]] || exit 1
+output=youtube-digest-modelflare.zip
+[[ ! -L "$output" && ! -d "$output" ]] || exit 1
+
+# Stage the Python build so a failed verification cannot replace a good ZIP.
+stage="$(mktemp -d ./.youtube-digest-package.XXXXXX)"
+trap 'rm -rf -- "$stage"' EXIT
 while IFS= read -r file; do
-  [[ -n "$file" ]] && release_files+=("$file")
-done < <("$check_script" --print-files)
-
-if ((${#release_files[@]} == 0)); then
-  printf 'Packaging failed: release allowlist is empty\n' >&2
-  exit 1
-fi
-
-version="$(node -e 'const m=require(process.argv[1]); process.stdout.write(m.version)' "$repo_root/manifest.json")"
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-  printf 'Packaging failed: unsafe manifest version: %s\n' "$version" >&2
-  exit 1
-fi
-
-mkdir -p "$dist_dir"
-temporary_dir="$(mktemp -d "$dist_dir/.youtube-digest-package.XXXXXX")"
-temporary_zip="$temporary_dir/youtube-digest.zip"
-output_zip="$dist_dir/youtube-digest-v$version.zip"
-
-cleanup() {
-  if [[ -f "$temporary_zip" ]]; then
-    rm -f "$temporary_zip"
-  fi
-  if [[ -d "$temporary_dir" ]]; then
-    rmdir "$temporary_dir" 2>/dev/null || true
-  fi
-}
-trap cleanup EXIT
-
+  mkdir -p "$stage/$(dirname "$file")"
+  cp -p "$file" "$stage/$file"
+done <<< "$checked_files"
+cp -p release.py provider.test.js package.json "$stage/"
 (
-  cd "$repo_root"
-  # Exclude platform-specific extra attributes so identical source files
-  # produce the same archive checksum across repeated local builds.
-  zip -X -q "$temporary_zip" "${release_files[@]}"
+  cd "$stage"
+  python release.py package
 )
+python - "$stage/$output" "$checked_files" <<'PY'
+import hashlib
+import sys
+from pathlib import Path
+from zipfile import ZipFile
 
-if unzip -Z1 "$temporary_zip" | grep -En '(^|/)(config\.js|\.DS_Store|\.git)(/|$)' >&2; then
-  printf 'Packaging failed: a forbidden private path entered the ZIP\n' >&2
-  exit 1
-fi
-
-mv -f "$temporary_zip" "$output_zip"
-rmdir "$temporary_dir"
-trap - EXIT
-
-checksum="$(shasum -a 256 "$output_zip" | awk '{print $1}')"
-printf 'Created %s\n' "$output_zip"
-printf 'SHA-256: %s\n' "$checksum"
+archive = Path(sys.argv[1])
+expected = sys.argv[2].splitlines()
+with ZipFile(archive) as z:
+    if sorted(z.namelist()) != sorted(expected):
+        sys.exit('ZIP entries differ from checked public allowlist')
+    for name in expected:
+        if z.read(name) != Path(name).read_bytes():
+            sys.exit(f'ZIP content mismatch: {name}')
+print('SHA-256:', hashlib.sha256(archive.read_bytes()).hexdigest())
+PY
+mv -f "$stage/$output" "$output"

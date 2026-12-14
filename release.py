@@ -12,6 +12,8 @@ FILES = [
     'icons/icon128.png', 'prompts/analysis.md', 'prompts/explain.md',
     'prompts/note-cleanup.md', 'prompts/translation.md', 'LICENSE',
     'README.md', 'README.zh-CN.md', 'PRIVACY.md', 'SECURITY.md',
+    'study/index.html', 'study/style.css', 'study/app.mjs', 'study/session.mjs',
+    'study/privacy.mjs', 'study/tutor.mjs', 'study/units.mjs',
 ]
 
 manifest = json.loads(Path('manifest.json').read_text(encoding='utf-8'))
@@ -30,7 +32,7 @@ for name in FILES + ['provider.test.js', 'package.json']:
         sys.exit(f'文件缺失或越界 {name}')
     if not name.endswith('.png') and pattern.search(path.read_text(encoding='utf-8')):
         sys.exit(f'疑似凭据 {name}')
-    if name.endswith('.js'):
+    if name.endswith(('.js', '.mjs')):
         subprocess.run(['node', '--check', name], check=True, capture_output=True)
 print('Manifest, host permissions, JS syntax, allowlist and credential checks passed')
 

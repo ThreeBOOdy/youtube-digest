@@ -3,52 +3,54 @@ const assert = require("node:assert/strict");
 
 const settings = require("../settings.js");
 
-test("DeepSeek defaults use V4 Flash", () => {
+test("Modelflare fixes the model and endpoint and trims matching keys", () => {
+  assert.deepEqual(settings.DEFAULTS, {
+    provider: "modelflare",
+    aiBaseUrl: "https://modelflare.dev/v1",
+    aiModel: "gpt-6.3-astra",
+    aiApiKey: "",
+    supadataApiKey: "",
+  });
   const normalized = settings.normalize({
-    provider: "unexpected",
+    provider: "modelflare",
     aiApiKey: "  example-key  ",
-    aiBaseUrl: "https://api.example.com/v1",
     aiModel: "example-model",
     supadataApiKey: "  example-supadata  ",
   });
 
-  assert.equal(normalized.provider, "deepseek");
-  assert.equal(normalized.aiBaseUrl, "https://api.deepseek.com");
-  assert.equal(normalized.aiModel, "deepseek-v4-flash");
+  assert.equal(normalized.aiModel, settings.DEFAULTS.aiModel);
+  assert.deepEqual(settings.normalize(normalized), normalized);
   assert.equal(normalized.aiApiKey, "example-key");
   assert.equal(normalized.supadataApiKey, "example-supadata");
   assert.equal(
     settings.chatCompletionsUrl(),
-    "https://api.deepseek.com/chat/completions",
+    "https://modelflare.dev/v1/chat/completions",
   );
+  for (const provider of ["deepseek", "custom", "unexpected"]) {
+    assert.throws(() => settings.chatCompletionsUrl(provider), /Unsupported AI provider/);
+  }
 });
 
-test("legacy custom migration clears only the AI key and is idempotent", () => {
-  const legacy = {
-    provider: "custom",
-    aiApiKey: "custom-secret",
-    aiBaseUrl: "https://api.example.com/v1",
-    aiModel: "example-model",
-    supadataApiKey: " supadata-secret ",
-  };
-  const first = settings.migrateLegacyCustom(legacy);
-
-  assert.equal(first.migrated, true);
-  assert.equal(first.settings.provider, "deepseek");
-  assert.equal(first.settings.aiBaseUrl, settings.DEFAULTS.aiBaseUrl);
-  assert.equal(first.settings.aiModel, settings.DEFAULTS.aiModel);
-  assert.equal(first.settings.aiApiKey, "");
-  assert.equal(first.settings.supadataApiKey, "supadata-secret");
-
-  const second = settings.migrateLegacyCustom(first.settings);
-  assert.equal(second.migrated, false);
-  assert.deepEqual(second.settings, first.settings);
-
-  const configuredDeepSeek = settings.normalize({
-    ...first.settings,
-    aiApiKey: "new-deepseek-key",
-  });
-  assert.equal(configuredDeepSeek.aiApiKey, "new-deepseek-key");
+test("normalization isolates legacy and mismatched AI keys and preserves Supadata", () => {
+  for (const source of [
+    {},
+    { provider: "deepseek" },
+    { provider: "unexpected" },
+    { provider: "custom", aiBaseUrl: settings.DEFAULTS.aiBaseUrl },
+    { provider: "modelflare", aiBaseUrl: "https://api.example.com/v1" },
+    { provider: "modelflare", aiBaseUrl: "https://modelflare.dev/v2" },
+  ]) {
+    const first = settings.normalize({
+      ...source,
+      aiModel: "example-model",
+      aiApiKey: "old-key",
+      supadataApiKey: " example-supadata ",
+    });
+    assert.deepEqual(first, { ...settings.DEFAULTS, supadataApiKey: "example-supadata" });
+    assert.deepEqual(settings.normalize(first), first);
+    const replaced = settings.normalize({ ...first, aiApiKey: " new-key " });
+    assert.deepEqual(replaced, { ...first, aiApiKey: "new-key" });
+  }
 });
 
 test("Supadata receives a canonical YouTube URL", () => {

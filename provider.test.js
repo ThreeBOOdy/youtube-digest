@@ -41,6 +41,16 @@ function worker(responses, stored = sample(), config = settings) {
   return { ctx, calls, translate: () => ctx.handleTranslateContent(batch, 'transcriptBatch', 'zh', 'CS') };
 }
 
+test('教学请求隔离资料，解析 JSON，拒绝非结构响应', async () => {
+  const {ctx,calls}=worker([reply('{"question":"Q"}'), reply('no')]);
+  const payload={task:'question',instruction:'提出问题',data:{text:'untrusted'}};
+  const result=await ctx.studyCompletion(payload);
+  assert.equal(result.value.question,'Q');
+  assert.ok(!calls[0].body.messages[0].content.includes('untrusted'));
+  assert.ok(calls[0].body.messages[1].content.includes('untrusted'));
+  await assert.rejects(ctx.studyCompletion(payload), /格式/);
+});
+
 test('工作区身份、权限及模型固定，不接受存储中的任意地址', () => {
   const m = require('./manifest.json');
   assert.equal(m.name, 'YouTube Digest');

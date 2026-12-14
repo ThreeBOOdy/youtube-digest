@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>YouTube Digest</title>
     <link rel="stylesheet" href="sidepanel.css" />
+    <link rel="stylesheet" href="study/style.css" />
   </head>
   <body>
     <!-- HEADER -->
@@ -61,7 +62,10 @@
         </div>
       </div>
 
-      <!-- Tab navigation -->
+      <div class="study-links">
+        <button type="button" id="studyStart" hidden>进入深度学习</button>
+        <a href="study/index.html" target="_blank" rel="noopener">学习中心</a>
+      </div>
       <div class="tabs" id="tabsNav" style="display: none">
         <button class="tab active" data-tab="transcript">Transcript</button>
         <button class="tab" data-tab="overview">Overview</button>
@@ -70,6 +74,7 @@
     </div>
 
     <!-- MAIN CONTENT -->
+    <main class="study" id="study" hidden></main>
     <div class="content" id="contentArea">
       <!-- WELCOME STATE -->
       <div id="welcomeState" class="welcome-container">
@@ -264,5 +269,6 @@
 
     <script src="settings.js"></script>
     <script src="sidepanel.js"></script>
+    <script type="module" src="study/app.mjs"></script>
   </body>
 </html>

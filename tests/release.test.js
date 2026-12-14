@@ -14,10 +14,15 @@ test("manifest uses minimized install-time permissions", () => {
   assert.equal(manifest.minimum_chrome_version, "116");
   assert.equal(packageJson.version, manifest.version);
   assert.equal(manifest.options_ui.page, "options.html");
-  assert.ok(!manifest.permissions.includes("activeTab"));
-  assert.ok(manifest.host_permissions.includes("https://api.deepseek.com/*"));
+  assert.deepEqual(manifest.permissions.sort(), ["scripting", "sidePanel", "storage", "tabs"]);
+  assert.deepEqual(manifest.host_permissions.sort(), [
+    "https://api.supadata.ai/*",
+    "https://modelflare.dev/*",
+    "https://www.youtube.com/*",
+  ]);
+  assert.equal(Object.hasOwn(manifest, "optional_permissions"), false);
   assert.equal(Object.hasOwn(manifest, "optional_host_permissions"), false);
-  assert.equal(manifest.version, "1.2.0");
+  assert.equal(manifest.version, "2.0.0");
 });
 
 test("release copy documents current scope without em dashes", () => {
@@ -29,100 +34,61 @@ test("release copy documents current scope without em dashes", () => {
   assert.doesNotMatch(readme, /—/);
   assert.doesNotMatch(chineseReadme, /—/);
   assert.doesNotMatch(manifest.description, /—/);
-  assert.doesNotMatch(packageJson.description, /—/);
+  if (packageJson.description !== undefined) {
+    assert.doesNotMatch(packageJson.description, /—/);
+  }
 
   assert.equal(manifest.name, "YouTube Digest");
-  assert.equal(packageJson.name, "youtube-digest");
-  assert.match(read("scripts/package-extension.sh"), /youtube-digest-v\$version\.zip/);
-  assert.doesNotMatch(
-    [readme, chineseReadme, read("PRIVACY.md"), read("SECURITY.md")].join("\n"),
-    /\bYT Digest\b/,
-  );
-  assert.match(readme, /^# YouTube Digest$/m);
-  assert.match(
-    readme,
-    /Turn every YouTube video into a resource for deep learning\./,
-  );
-  assert.doesNotMatch(readme, /before deciding how much of it to watch/i);
-  assert.match(readme, /^## Install with your coding agent$/m);
-  assert.match(
-    readme,
-    /permanent folder I choose[\s\S]*tell me its exact full path[\s\S]*If I need a suggestion during this first installation[\s\S]*`~\/Documents\/youtube-digest`[\s\S]*`%USERPROFILE%\\Documents\\youtube-digest`[\s\S]*do not assume either path/,
-  );
-  assert.match(
-    readme,
-    /Moving or deleting the source folder breaks the unpacked extension until you load it again from the new location\./,
-  );
-  assert.match(
-    readme,
-    /selecting the exact project folder you chose in Chrome with \*\*Load unpacked\*\*/,
-  );
-  assert.match(
-    readme,
-    /Select the exact project folder you chose, which must contain `manifest\.json`/,
-  );
-  assert.match(readme, /upstream issues and pull requests are not accepted/i);
-  assert.doesNotMatch(readme, /^## Contributing$/m);
-  assert.match(chineseReadme, /^# YouTube Digest$/m);
-  assert.match(chineseReadme, /把每个 YouTube 视频变成一份可以深入学习的资料/);
-  assert.match(chineseReadme, /^## 让你的编程 Agent 帮你安装$/m);
-  assert.match(
-    chineseReadme,
-    /我选择的长期保留文件夹[\s\S]*告诉我准确的完整路径[\s\S]*第一次安装时需要位置建议[\s\S]*`~\/Documents\/youtube-digest`[\s\S]*`%USERPROFILE%\\Documents\\youtube-digest`[\s\S]*不要假设我一定使用这些路径/,
-  );
-  assert.match(
-    chineseReadme,
-    /如果移动或删除源代码文件夹，Chrome 中加载的扩展会失效，需要从新的位置重新加载。/,
-  );
-  assert.match(
-    chineseReadme,
-    /“加载已解压的扩展程序”选择你刚才确定的那个准确项目文件夹/,
-  );
-  assert.match(
-    chineseReadme,
-    /选择你刚才确定的那个准确项目文件夹，其中必须包含 `manifest\.json`/,
-  );
-  assert.match(chineseReadme, /不接受上游 Issue 或 Pull Request/);
-  assert.match(chineseReadme, /增加更多翻译语言/);
+  assert.equal(packageJson.name, "youtube-digest-modelflare");
+  assert.equal(packageJson.private, true);
+  assert.match(packageJson.scripts.check, /\bpython release\.py check\b/);
+  assert.match(packageJson.scripts.package, /\bpython release\.py package\b/);
+  assert.match(read("release.py"), /youtube-digest-modelflare\.zip/);
+  assert.match(read("scripts/package-extension.sh"), /python release\.py package/);
 
-  assert.match(readme, /100 credits per month/i);
-  assert.match(readme, /native transcript request uses \*\*1 credit\*\*/i);
-  assert.match(readme, /generated transcript costs \*\*2 credits per video minute\*\*/i);
-  assert.match(readme, /HTTP `206` still uses \*\*1 credit\*\*/i);
-  assert.match(readme, /forces `mode=native`/i);
-  assert.match(readme, /roughly 100 transcript lookups per month/i);
-  assert.match(readme, /supadata\.ai\/pricing/i);
-  assert.match(readme, /docs\.supadata\.ai\/get-transcript/i);
-  assert.match(readme, /dash\.supadata\.ai\/auth\/sign-up/i);
-  assert.match(readme, /platform\.deepseek\.com\/api_keys/i);
-  assert.match(readme, /api-docs\.deepseek\.com/i);
-  assert.match(readme, /api-docs\.deepseek\.com\/quick_start\/pricing/i);
-  assert.match(readme, /api-docs\.deepseek\.com\/quick_start\/token_usage/i);
-  assert.match(readme, /api-docs\.deepseek\.com\/guides\/kv_cache/i);
-  assert.match(readme, /\$0\.0028[\s\S]*\$0\.14[\s\S]*\$0\.28/);
-  assert.match(readme, /2,935 spoken English words/i);
-  assert.match(readme, /about 32,600 input tokens/i);
-  assert.match(readme, /\$0\.002[^\n]*\$0\.006 USD/i);
-  assert.match(chineseReadme, /api-docs\.deepseek\.com\/quick_start\/pricing/i);
-  assert.match(chineseReadme, /api-docs\.deepseek\.com\/quick_start\/token_usage/i);
-  assert.match(chineseReadme, /api-docs\.deepseek\.com\/guides\/kv_cache/i);
-  assert.match(chineseReadme, /\u00a50\.02[\s\S]*\u00a51[\s\S]*\u00a52/);
-  assert.match(chineseReadme, /2,935 \u4e2a\u82f1\u6587\u53e3\u8bed\u8bcd/);
-  assert.match(chineseReadme, /\u7ea6 32,600 \u4e2a\u8f93\u5165 token/);
-  assert.match(chineseReadme, /\$0\.002[^\n]*\$0\.006 USD/);
-  assert.match(chineseReadme, /dash\.supadata\.ai\/auth\/sign-up/i);
-  assert.match(chineseReadme, /platform\.deepseek\.com\/api_keys/i);
-  assert.match(readme, /^### The Digest button is missing on a YouTube video$/m);
-  assert.match(
-    chineseReadme,
-    /^### YouTube 视频页面没有显示 Digest 按钮$/m,
-  );
+  for (const doc of [readme, chineseReadme]) {
+    assert.match(doc, /^# YouTube Digest.*Modelflare/m);
+    assert.match(doc, /chrome:\/\/extensions/);
+    assert.match(doc, /https:\/\/dash\.supadata\.ai\//);
+    assert.match(doc, /https:\/\/supadata\.ai\/pricing/);
+    assert.match(doc, /`mode=native`/);
+    assert.match(doc, /https:\/\/modelflare\.dev\/keys/);
+    assert.match(doc, /https:\/\/docs\.modelflare\.dev\/models\/text\/chat-completions/);
+    assert.match(doc, /https:\/\/modelflare\.dev\/pricing\/gpt-6\.3-astra/);
+    assert.match(doc, /max_completion_tokens.*response_format.*choices\[0\]\.message\.content/);
+    assert.match(doc, /chrome\.storage\.local/);
+    assert.match(doc, /401.*403.*429/);
+    assert.match(doc, /npm test\s+npm run check\s+npm run package/);
+    assert.match(doc, /`youtube-digest-modelflare\.zip`/);
+  }
+  assert.match(readme, /Load unpacked.*`manifest\.json`.*Extract.*Keep the folder in place/i);
+  assert.match(chineseReadme, /加载已解压的扩展程序.*`manifest\.json`.*解压.*保留该目录/);
+  assert.match(readme, /No generated transcription fallback/i);
+  assert.match(chineseReadme, /不会切换到 AI 转录/);
+  assert.match(readme, /Keys for DeepSeek, custom providers or unlabelled configurations are ignored/);
+  assert.match(chineseReadme, /旧 DeepSeek.*来源不明.*密钥不会被沿用/);
+  assert.match(readme, /Keep keys out of prompts, chat, source files, commits, logs and screenshots/);
+  assert.match(chineseReadme, /请勿把密钥放进源码、提交、日志、截图、聊天或提示词/);
+  assert.match(readme, /If the panel is missing.*reload.*refresh/i);
+  assert.match(chineseReadme, /面板未打开.*刷新/);
 
+  const docs = [readme, chineseReadme, read("PRIVACY.md"), read("SECURITY.md")];
+  for (const doc of docs) {
+    assert.match(doc, /https:\/\/modelflare\.dev\/v1\/chat\/completions`/);
+    assert.match(doc, /`gpt-6\.3-astra`/);
+    assert.doesNotMatch(doc, /\bYT Digest\b|deepseek\.com|deepseek-v4-flash/i);
+    assert.doesNotMatch(doc, /custom OpenAI-compatible|optional custom-origin|chosen AI provider|configure a different OpenAI-compatible/i);
+  }
+  assert.match(readme, /There is no automatic provider fallback/);
+  assert.match(chineseReadme, /不执行 DeepSeek 的空响应重试，也不切换服务/);
+});
+
+test("options keep the provider fixed and customization instructions safe", () => {
   const optionsPage = read("options.html");
   const optionsStyles = read("options.css");
   const optionsScript = read("options.js");
   assert.match(optionsPage, /dash\.supadata\.ai\/auth\/sign-up/i);
-  assert.match(optionsPage, /platform\.deepseek\.com\/api_keys/i);
+  assert.match(optionsPage, /modelflare\.dev\/keys/i);
   assert.doesNotMatch(optionsPage, /<select\b/i);
   assert.doesNotMatch(optionsPage, /id="(?:provider|aiBaseUrl|aiModel)"/);
   const detailsTag = optionsPage.match(
@@ -150,37 +116,17 @@ test("release copy documents current scope without em dashes", () => {
   assert.match(optionsStyles, /\.data-card\s*\{[^}]*margin-top:\s*36px;/);
   assert.match(optionsScript, /clipboard\.writeText/);
   assert.match(optionsScript, /Edited prompt copied\./);
-  assert.match(optionsScript, /migration\.migrated[\s\S]*storage\.set/);
+  assert.match(optionsPage, /class="provider-name">Modelflare · gpt-6\.3-astra</);
+  assert.match(optionsScript, /settingsApi\.normalize\(previous\)[\s\S]*previous\?\.aiApiKey && !settings\.aiApiKey[\s\S]*"migrationWarning"/);
+  assert.match(optionsScript, /provider: settingsApi\.DEFAULTS\.provider[\s\S]*storage\.set\(\{ \[settingsApi\.STORAGE_KEY\]: settings \}\)/);
 
-  const customizationPrompt = `Customize this local YouTube Digest workspace to use [PROVIDER] with [MODEL]. Work only in the current workspace. Before editing, verify that it contains manifest.json and that the manifest name is YouTube Digest. If verification fails, stop and ask me to open the extracted YouTube Digest project folder in my coding agent. Do not search other folders, edit a guessed copy, assume an installation path, or claim Chrome can reveal the absolute OS source path. Update the provider's API endpoint, request format, and minimum Chrome host permissions. Preserve bring-your-own-key and local Chrome storage. Never put API keys in source code, commits, logs, screenshots, this prompt, or chat; after the code is ready, tell me where to enter the key myself. Keep DeepSeek-only request fields and retry behavior isolated to DeepSeek. Handle provider-specific rules separately so one provider does not affect another. Update README.md, README.zh-CN.md, PRIVACY.md, SECURITY.md, and tests. Run npm test, npm run check, and npm run package. Then explain how to reload the unpacked extension and test it on a real YouTube video.`;
-  assert.ok(optionsPage.includes(`>${customizationPrompt}</textarea>`));
+  const customizationPrompt = optionsPage.match(/<textarea id="customizationPrompt"[^>]*>([\s\S]*?)<\/textarea>/)[1];
+  assert.match(customizationPrompt, /Work only in the current workspace.*manifest\.json.*manifest name is YouTube Digest.*If verification fails, stop/);
+  assert.match(customizationPrompt, /Do not search other folders, edit a guessed copy, assume an installation path/);
+  assert.match(customizationPrompt, /minimum Chrome host permissions.*Preserve bring-your-own-key and local Chrome storage/);
+  assert.match(customizationPrompt, /Never put API keys in source code, commits, logs, screenshots, this prompt, or chat.*enter the key myself/);
+  assert.match(customizationPrompt, /reload the unpacked extension and test it on a real YouTube video/);
   assert.doesNotMatch(customizationPrompt, /Documents|USERPROFILE/);
-
-  assert.match(readme, /^## Remix it with your coding agent$/m);
-  assert.match(readme, /more translation languages/i);
-  assert.match(readme, /customized summary templates/i);
-  assert.match(readme, /vocabulary notebook/i);
-  assert.match(
-    readme,
-    /first open the exact YouTube Digest project folder that Chrome loaded through \*\*Load unpacked\*\* in your coding agent/,
-  );
-  assert.match(
-    chineseReadme,
-    /先在编程 Agent 中打开 Chrome 通过“加载已解压的扩展程序”使用的那个准确的 YouTube Digest 项目文件夹/,
-  );
-
-  const publishedDocs = [
-    readme,
-    chineseReadme,
-    read("PRIVACY.md"),
-    read("SECURITY.md"),
-  ].join("\n");
-  assert.doesNotMatch(publishedDocs, /custom OpenAI-compatible/i);
-  assert.doesNotMatch(publishedDocs, /optional custom-origin/i);
-  assert.doesNotMatch(publishedDocs, /chosen AI provider/i);
-  assert.doesNotMatch(publishedDocs, /configure a different OpenAI-compatible/i);
-  assert.match(readme, /published version supports DeepSeek V4 Flash as its only AI provider/i);
-  assert.match(chineseReadme, /发布版本只支持 DeepSeek V4 Flash/);
 });
 
 test("product UI contains no emoji or emoji-like pictographs", () => {
@@ -277,8 +223,8 @@ test("runtime has no source-file credential dependency or retired model", () => 
 
   assert.doesNotMatch(runtime, /\bCONFIG\./);
   assert.doesNotMatch(runtime, /importScripts\(["']config\.js/);
-  assert.doesNotMatch(runtime, /\bdeepseek-chat\b/);
-  assert.match(runtime, /deepseek-v4-flash/);
+  assert.doesNotMatch(runtime, /\bdeepseek-(?:chat|v4-flash)\b|api\.deepseek\.com/i);
+  assert.match(runtime, /gpt-6\.3-astra/);
 });
 
 test("background reconciles side-panel state after navigation commits", () => {

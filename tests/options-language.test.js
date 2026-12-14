@@ -153,9 +153,14 @@ test("customization prompt switches languages and preserves technical values", (
   const chinesePrompt = options.translate("zh-CN", "customizationPrompt");
 
   assert.match(html, /placeholder="Paste your Supadata key"/);
-  assert.match(html, /placeholder="Paste your DeepSeek key"/);
+  assert.match(html, /placeholder="Modelflare API key"/);
+  assert.equal(options.translate("en", "aiApiKeyLabel"), "Modelflare API key");
+  assert.equal(options.translate("zh-CN", "aiApiKeyLabel"), "Modelflare API 密钥");
+  assert.match(options.translate("en", "migrationWarning"), /previous AI key is not used.*Modelflare.*Supadata/);
+  assert.match(options.translate("zh-CN", "migrationWarning"), /保留 Supadata.*旧 AI 密钥不会被使用.*Modelflare/);
   assert.match(html, /https:\/\/dash\.supadata\.ai\/auth\/sign-up/);
-  assert.match(html, /https:\/\/platform\.deepseek\.com\/api_keys/);
+  assert.match(html, /href="https:\/\/modelflare\.dev\/keys"/);
+  assert.doesNotMatch(html, /https:\/\/(?:platform|api)\.deepseek\.com/i);
   assert.ok(html.includes(`>${englishPrompt}</textarea>`));
   assert.match(chinesePrompt, /^请把当前本地 YouTube Digest 工作区改为使用/);
   assert.notEqual(chinesePrompt, englishPrompt);

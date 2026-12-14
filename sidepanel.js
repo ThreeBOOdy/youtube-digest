@@ -261,9 +261,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     action: "checkConfig",
   });
 
-  if (!configStatus.hasSupadataKey || !configStatus.hasAiKey) {
+  if (!configStatus.hasSupadataKey) {
     showConfigError(configStatus);
-    return;
   }
 
   await checkCurrentTab();
@@ -339,6 +338,7 @@ function panelIsShowingResults() {
  * refresh the digest when the video changed.
  */
 function handleFrontTabUrl(url) {
+  if (extractVideoId(url) !== currentVideoId) document.dispatchEvent(new Event('studyExit'));
   if (!(url || "").startsWith("https://www.youtube.com")) {
     // Start the position save, then close in this same event callback. Chrome
     // does not reliably honor window.close() after an asynchronous wait.
@@ -564,6 +564,8 @@ function extractVideoId(url) {
 // ============================================================
 
 async function startDigest(videoId, videoUrl) {
+  const studyStart = document.getElementById('studyStart');
+  if (studyStart) studyStart.hidden = false;
   // Check if we already have this video loaded in memory
   if (videoId === currentVideoId && currentAnalysis) {
     showState("results");
@@ -668,6 +670,7 @@ async function startDigest(videoId, videoUrl) {
     action: "fetchTranscript",
     videoId: videoId,
   });
+  if (videoId !== currentVideoId) return;
 
   if (!transcriptResult.success) {
     if (transcriptResult.error === "NO_SUPADATA_KEY") {
@@ -1378,7 +1381,18 @@ function exportTranscript() {
 // UI STATE MANAGEMENT
 // ============================================================
 
+window.studyVideo = async () => {
+  const videoId = currentVideoId;
+  const info = await chrome.tabs.sendMessage(youtubeTabId, {action:'getCurrentTime'}).catch(()=>null);
+  if (!videoId || videoId !== currentVideoId) throw Error('请重新选择视频');
+  return { videoId, title:currentVideoTitle, position:info?.currentTime || 0,
+    segments:(currentTranscript || []).map(({text,start,duration},i,rows) => ({text,start,
+      duration:duration>0 ? duration : Math.max(1,(rows[i+1]?.start ?? start+1)-start)})) };
+};
+window.studySeek = seekTo;
+
 function showState(state) {
+  if (state === 'welcome') document.getElementById('studyStart').hidden = true;
   document.getElementById("welcomeState").style.display =
     state === "welcome" ? "flex" : "none";
   document.getElementById("loadingState").style.display =

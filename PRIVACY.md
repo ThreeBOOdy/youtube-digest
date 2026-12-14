@@ -42,6 +42,10 @@ Those services process data under their own terms, privacy policies, retention p
 
 ## Local storage and retention
 
+Deep learning is opt-in. One session per video retains a transcript snapshot, playback position, units, drafts, answers, hints, feedback, optional course text, memory and correction records and review dates. Clearing the digest cache does not delete these sessions. Use the learning center to delete a session or reset extension data. Keep exported Markdown and JSON private and delete downloaded copies separately. Local teaching request counts and token totals are used for budget display. The default subtitle scope preference is kept in extension localStorage.
+
+New tutor calls show a preview before sending to Modelflare. Content can include the goal, video and unit IDs, title, selected subtitles, current task and answer or previous questions for a retest. Whole transcripts, pasted materials and profile entries require explicit authorization. A temporary explanation is not saved as a learning record but is still sent if confirmed. The existing overview, translation, explanation and note tools are separate and retain their original behavior.
+
 YouTube Digest uses Chrome's local extension storage, not a YouTube Digest cloud service.
 
 - Supadata and Modelflare settings and API keys remain on the device in Chrome's extension storage.
