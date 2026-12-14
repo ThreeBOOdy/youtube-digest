@@ -141,6 +141,17 @@ def train(context):
     answer(page, worker, ANSWER, '计算和单位均正确。')
     expect(page.get_by_text('迁移结果：正确')).to_be_visible()
     assert worker.evaluate('self.calls.length') == 7
+    saved = export(page, 'JSON')
+    due = json.loads(saved)['session']['reviews'][0]['dueAt']
+    page.add_init_script(f'Date.now = () => {due + 1000}')
+    page.goto(center)
+    button(page, '继续学习').click()
+    button(page, '跳过检查').click()
+    send(page, worker, '开始第 7 天复测', 'retest', {'question': '轮船往返相同路程，如何求全程平均速度？'})
+    answer(page, worker, '往返路程除以往返总耗时。', '计算正确。')
+    measured = json.loads(export(page, 'JSON'))['session']
+    assert measured['reviews'][0]['completedAt'] >= due
+    assert measured['reviews'][0]['independent'] and measured['recovery'][-1]['skipped']
     return center, export(page, 'JSON')
 
 
@@ -150,17 +161,18 @@ def resume(context, center, backup):
     page.goto(center)
     expect(page.get_by_role('heading', name='学习中心')).to_be_visible()
     button(page, '继续学习').click()
-    expect(page.get_by_text(ANSWER, exact=True)).to_be_visible()
-    expect(page.get_by_text('迁移结果：正确')).to_be_visible()
+    expect(page.get_by_text('往返路程除以往返总耗时。', exact=True)).to_be_visible()
+    expect(page.get_by_text('已完成 · 独立首答 · 正确')).to_be_visible()
     page.screenshot(path=DIST / 'study-wide.png', full_page=True)
     saved = json.loads(backup)['session']
     assert json.loads(export(page, 'JSON'))['session'] == saved
-    recall, transfer = saved['rounds']
+    recall, transfer, retest = saved['rounds']
+    assert retest['kind'] == 'retest' and saved['reviews'][0]['roundId'] == retest['id']
     first, revised = recall['attempts']
     assert first['independent'] and not first['feedback']['correct']
     assert not revised['independent'] and revised['hintLevel'] == 1 and revised['feedback']['correct']
     assert transfer['kind'] == 'transfer' and transfer['attempts'][0]['independent']
-    assert saved['reviews'][0]['sourceRoundId'] == recall['id']
+    assert saved['reviews'][0]['sourceRoundId'] == transfer['id']
     markdown = export(page, 'Markdown').decode('utf-8')
     for text in (WATCH, QUESTION, HINT, TRANSFER, ANSWER):
         assert text in markdown, text
@@ -172,6 +184,7 @@ def resume(context, center, backup):
     page.get_by_label('导入学习会话').set_input_files({
         'name': 'session.json', 'mimeType': 'application/json', 'buffer': backup,
     })
+    page.locator('summary').filter(has_text='陌生迁移').click()
     expect(page.get_by_text(ANSWER, exact=True)).to_be_visible()
     restored = json.loads(export(page, 'JSON'))['session']
     assert restored['rounds'] == saved['rounds'] and restored['sendUnit'] is False

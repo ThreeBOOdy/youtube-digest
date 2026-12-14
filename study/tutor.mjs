@@ -96,8 +96,7 @@ export async function tutorAction(ctx, type, fields = {}) {
       followUp: typeof result.followUp === 'string' ? result.followUp.trim().split(/(?<=[？?])/u)[0] : '' };
     const attempts = [...round.attempts.slice(0, -1), { ...last, feedback }];
     const patch = {};
-    const finished = (round.kind === 'question' && feedback.correct === true) ||
-      (['teach', 'transfer'].includes(round.kind) && feedback.correct !== null);
+    const finished = ['teach', 'transfer'].includes(round.kind) && feedback.correct !== null;
     if (!review && finished) {
       patch.reviews = [...s.reviews, { unitId, dueAt: at + WEEK, completedAt: null, sourceRoundId: round.id }];
     }

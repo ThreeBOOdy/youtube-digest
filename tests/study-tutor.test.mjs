@@ -132,6 +132,7 @@ for (const kind of ['teach', 'transfer']) test(`${kind} schedules once and delay
   await c.act('question', { question: 'Q' });
   await c.answer();
   await c.act('feedback', right);
+  assert.equal(c.session.reviews.length,0);
   await c.act(kind, { question: '新题' });
   await c.answer();
   await c.act('feedback', right);
